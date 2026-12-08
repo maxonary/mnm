@@ -86,7 +86,9 @@ export function readPin(b) {
   if (b.consent !== true) return { error: 'Tick the box to appear on the public map.' };
   const link = cleanLink(b.link);
   if (link === null) return { error: 'That link doesn\'t look right. Paste a web address like linkedin.com/in/you.' };
-  return { pin: { name, city, country, skills, bald, link, lat, lng } };
+  const pin = { name, city, country, skills, bald, link, lat, lng };
+  if (typeof b.bio === 'string') pin.bio = clean(b.bio, 240);
+  return { pin };
 }
 
 // Optional public link (website, LinkedIn, Instagram, ...). Returns '' for none, null if invalid.

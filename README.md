@@ -39,6 +39,8 @@ This is a page for a private group, so it is kept out of search engines on purpo
 
 Emails are private: they're stored next to the pins in a private Blob store, never sent to the page (it only learns whether a pin has an email), and only used to send login links. Email login refuses to run on a public Blob store.
 
+Signed-in members can request bio and skill suggestions from the link in their pin editor. The server reads public HTML metadata from that URL, omitting query parameters and fragments. Suggestions stay in the editor until the member saves. Pages that require a login or render their profile details with JavaScript may return no suggestions.
+
 The real sign-ups are never in this repo and never reach preview deployments. They live only in the production storage. If you find a way to break that, tell Max (the original one) before opening a public issue.
 
 ## License

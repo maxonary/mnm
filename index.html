@@ -124,6 +124,7 @@ h1 .count{color:var(--accent);font-variant-numeric:tabular-nums}
   .stage{scroll-margin-top:max(8px, env(safe-area-inset-top))}
 }
 .bald{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:8px}
+.bio{font-size:14px;overflow-wrap:anywhere}
 
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .plink{display:inline-flex;gap:4px;align-items:baseline;max-width:100%;margin-top:8px;color:var(--accent);font:500 14px/1.3 var(--f-body);text-decoration:underline;text-underline-offset:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -168,6 +169,12 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
 .suggest li[aria-selected="true"],.suggest li:hover{background:var(--chip)}
 .suggest small{color:var(--muted)}
 .picked{font-family:var(--f-mono);font-size:12px;color:var(--ok)}
+#f-bio{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;width:100%;resize:vertical}
+#f-bio:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent)}
+.profile-preview{padding:10px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.profile-preview p{margin:0}
+.profile-preview .plink{display:block;white-space:normal}
+.profile-preview .linkbtn{align-self:flex-start;text-align:left}
 .yn{display:flex;gap:8px}
 .yn label{flex:1;font-weight:500}
 .yn input{position:absolute;opacity:0;pointer-events:none}
@@ -283,9 +290,25 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
       <span class="help">Up to 6, separated by commas.</span>
     </div>
     <div class="field">
+      <label for="f-bio">Short bio <span class="help">(optional)</span></label>
+      <textarea id="f-bio" maxlength="240" rows="3"></textarea>
+    </div>
+    <div class="field">
       <label for="f-link">Link <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
       <input type="url" id="f-link" maxlength="200" placeholder="e.g. linkedin.com/in/you or your website" inputmode="url" autocomplete="url">
       <span class="help">Website, LinkedIn, Instagram, anything you want the other Maxes to find. Shown on your pin.</span>
+      <div class="field" id="profileSuggestions" hidden>
+        <button class="linkbtn" id="getSuggestions" type="button" style="align-self:flex-start">Get bio and skill suggestions from this link</button>
+        <span class="help" id="suggestionStatus" role="status"></span>
+        <div class="field profile-preview" id="suggestionPreview" hidden>
+          <a class="plink" id="suggestionSource" target="_blank" rel="noopener noreferrer nofollow ugc">View source ↗</a>
+          <p id="suggestedBio"></p>
+          <button class="linkbtn" id="useSuggestedBio" type="button">Use suggested bio</button>
+          <p id="suggestedSkills"></p>
+          <button class="linkbtn" id="useSuggestedSkills" type="button">Add suggested skills</button>
+          <button class="linkbtn" id="dismissSuggestions" type="button">Dismiss suggestions</button>
+        </div>
+      </div>
     </div>
     <div class="field">
       <span class="legend" id="baldLabel">Are you bald?</span>
@@ -301,7 +324,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
     </div>
     <div class="field" id="loginState" hidden></div>
     <div class="hp" aria-hidden="true"><label for="f-website">Website</label><input type="text" id="f-website" tabindex="-1"></div>
-    <label class="consent"><input type="checkbox" id="f-consent"> Show my name, city, skills and bald status on this public map.</label>
+    <label class="consent"><input type="checkbox" id="f-consent"> Show my name, city, skills, bald status, and any bio or link I add on this public map.</label>
     <div class="err" id="err" role="alert" hidden></div>
     <button class="btn" id="submit" type="submit">Add me to the map</button>
     <span class="help" id="editNote">Your pin appears once you open the link we email you.</span>
@@ -568,6 +591,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
   const card = $('card'), stage = $('stage');
   const BALD = {yes:'Bald', no:'Not bald'};
   const tagsHTML = d => d.skills && d.skills.length ? '<div class="tags">' + d.skills.map(s=>'<span class="tag">'+esc(s)+'</span>').join('') + '</div>' : '';
+  const bioHTML = d => d.bio ? '<div class="bio">' + esc(d.bio) + '</div>' : '';
   const baldHTML = d => d.bald ? '<div class="bald">Bald status: ' + BALD[d.bald] + '</div>' : '';
   // The pin's optional link, shown as its address without https:// and www.
   const linkHTML = d => {
@@ -591,13 +615,13 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
     if (ms.length === 1){
       const d = ms[0];
       head = '<div class="num">MAX ' + shortNum(d).toUpperCase() + '</div><h3>' + esc(d.name) + '</h3>';
-      body = '<div class="where">' + esc(d.city) + (d.country? ', ' + esc(d.country):'') + '</div>' + tagsHTML(d) + linkHTML(d) + baldHTML(d) + claimHTML(d);
+      body = '<div class="where">' + esc(d.city) + (d.country? ', ' + esc(d.country):'') + '</div>' + bioHTML(d) + tagsHTML(d) + linkHTML(d) + baldHTML(d) + claimHTML(d);
     } else {
       // Grouped by city, biggest first (the focused Max's city leading): each city heads its group once instead of
       // repeating on every row.
       const cities = d3.groups(ms, m=>m.city).sort((a,b)=>(b[1][0].id===focusId) - (a[1][0].id===focusId) || b[1].length - a[1].length);
       const person = d => '<div class="person"><div class="p-top"><b>' + esc(d.name) + '</b><span class="num">' + shortNum(d) + '</span></div>'
-        + claimHTML(d, true) + tagsHTML(d) + linkHTML(d) + baldHTML(d) + '</div>';
+        + claimHTML(d, true) + bioHTML(d) + tagsHTML(d) + linkHTML(d) + baldHTML(d) + '</div>';
       head = '<div class="num">' + ms.length + ' MAXES</div><h3>' + esc(cities.slice(0,2).map(g=>g[0]).join(' & ')) + (cities.length>2 ? ' + more' : '') + '</h3>';
       body = '<div class="people">' + cities.map(([city, group]) =>
         (cities.length>1 ? '<div class="city">' + esc(city) + '<span>' + group.length + '</span></div>' : '') + group.map(person).join('')).join('') + '</div>';
@@ -826,6 +850,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
       const b = document.createElement('div'); b.className='row'; b.tabIndex = 0; b.setAttribute('role','button');
       b.innerHTML = '<div class="top"><b>'+esc(m.name)+'</b><span class="num">'+shortNum(m)+'</span></div>'
         + '<div class="where">'+esc(m.city)+(m.country?', '+esc(m.country):'')+'</div>'
+        + bioHTML(m)
         + ((m.skills||[]).length ? '<div class="tags">'+m.skills.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+'</div>' : '')
         + linkHTML(m)
         + (m.bald ? '<div class="bald">Bald status: '+BALD[m.bald]+'</div>' : '');
@@ -849,6 +874,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
       place = {city: mine.city, country: mine.country, lat: mine.lat, lng: mine.lng, keep:true};
       showPicked();
       $('f-skills').value = (mine.skills||[]).join(', ');
+      $('f-bio').value = mine.bio || '';
       $('f-link').value = mine.link || '';
       if (mine.bald) $('f-bald-'+mine.bald).checked = true;
       $('f-consent').checked = true;
@@ -856,6 +882,8 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
       $('sheetEyebrow').textContent = 'New Max'; $('sheetTitle').textContent = 'Join the map'; $('submit').textContent = 'Add me to the map';
     }
     $('emailField').hidden = !!mine;
+    $('profileSuggestions').hidden = !mine;
+    clearSuggestions();
     $('editNote').hidden = !!mine;
     const ls = $('loginState'); ls.hidden = !mine; ls.innerHTML = '';
     if (mine){
@@ -873,9 +901,81 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
     scrim.hidden = false; sheet.hidden = false;
     setTimeout(()=>$('f-name').focus(), 30);
   }
-  function closeSheet(){ sheet.hidden = true; scrim.hidden = true; $('join').focus(); }
+  function closeSheet(){ clearSuggestions(); sheet.hidden = true; scrim.hidden = true; $('join').focus(); }
   $('join').onclick = openSheet; $('close').onclick = closeSheet; scrim.onclick = closeSheet;
   document.addEventListener('keydown', e=>{ if (e.key==='Escape' && !sheet.hidden) closeSheet(); });
+
+  const profileLink = $('f-link'), getSuggestions = $('getSuggestions'), suggestionStatus = $('suggestionStatus');
+  const suggestionPreview = $('suggestionPreview'), suggestionSource = $('suggestionSource');
+  const useSuggestedBio = $('useSuggestedBio'), useSuggestedSkills = $('useSuggestedSkills');
+  let suggestionRequest;
+  function clearSuggestions(){
+    suggestionRequest?.abort();
+    suggestionRequest = undefined;
+    suggestionStatus.textContent = '';
+    suggestionPreview.hidden = true;
+    getSuggestions.disabled = !profileLink.value.trim();
+  }
+  profileLink.addEventListener('input', clearSuggestions);
+  $('dismissSuggestions').onclick = ()=>{ clearSuggestions(); getSuggestions.focus(); };
+  getSuggestions.onclick = async ()=>{
+    clearSuggestions();
+    const request = new AbortController();
+    suggestionRequest = request;
+    getSuggestions.disabled = true;
+    suggestionStatus.textContent = 'Reading the page…';
+    try {
+      const response = await fetch('/api/maxes', {
+        method:'POST', headers:{'Content-Type':'application/json'}, signal:request.signal,
+        body: JSON.stringify({ action:'suggest-profile', token, link:profileLink.value.trim() })
+      });
+      const result = await response.json();
+      if (request.signal.aborted) return;
+      if (!response.ok) throw new Error(result.error);
+      const source = new URL(result.source);
+      suggestionSource.href = source.href;
+      suggestionSource.textContent = 'Source: ' + source.href + ' ↗';
+      $('suggestedBio').textContent = result.bio;
+      $('suggestedSkills').textContent = result.skills.join(', ');
+      useSuggestedBio.hidden = !result.bio;
+      useSuggestedSkills.hidden = !result.skills.length;
+      useSuggestedBio.onclick = ()=>{
+        $('f-bio').value = result.bio;
+        $('f-bio').focus();
+        useSuggestedBio.hidden = true;
+        suggestionStatus.textContent = 'Bio added to the draft. Save changes to publish it.';
+      };
+      useSuggestedSkills.onclick = ()=>{
+        const field = $('f-skills');
+        const skills = field.value.split(',').map(skill=>skill.trim()).filter(Boolean);
+        const existingCount = skills.length;
+        const seen = new Set(skills.map(skill=>skill.toLowerCase()));
+        for (const skill of result.skills) {
+          if (skills.length >= 6) break;
+          if (seen.has(skill.toLowerCase()) || [...skills, skill].join(', ').length > field.maxLength) continue;
+          skills.push(skill);
+          seen.add(skill.toLowerCase());
+        }
+        if (skills.length === existingCount) {
+          suggestionStatus.textContent = 'No skills were added. You can edit the tags above.';
+          return;
+        }
+        field.value = skills.join(', ');
+        field.focus();
+        useSuggestedSkills.hidden = true;
+        suggestionStatus.textContent = 'Skills added to the draft. Save changes to publish them.';
+      };
+      suggestionStatus.textContent = 'Review the suggestions below.';
+      suggestionPreview.hidden = false;
+    } catch (error) {
+      if (!request.signal.aborted) suggestionStatus.textContent = error.message || 'Could not load suggestions. You can still edit your pin.';
+    } finally {
+      if (suggestionRequest === request) {
+        suggestionRequest = undefined;
+        getSuggestions.disabled = false;
+      }
+    }
+  };
 
   // City autocomplete (Open-Meteo geocoding, free, no key)
   const cityIn = $('f-city'), sug = $('suggest');
@@ -943,6 +1043,7 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
     const fields = {
       token, name, city: place.city, country: place.country, lat: place.lat, lng: place.lng,
       skills: $('f-skills').value.split(',').map(s=>s.trim()).filter(Boolean),
+      bio: $('f-bio').value.trim(),
       link: $('f-link').value.trim(),
       bald: baldEl ? baldEl.value : '', consent: true, website: $('f-website').value
     };
@@ -988,7 +1089,8 @@ input[type=text]:focus,input[type=email]:focus,input[type=url]:focus{border-colo
 
   // Back to an empty "Join the map" form (after removing your pin or logging out).
   function resetForm(){
-    ['f-name','f-city','f-skills','f-link','f-email'].forEach(id=>$(id).value=''); place = null; showPicked();
+    ['f-name','f-city','f-skills','f-bio','f-link','f-email'].forEach(id=>$(id).value=''); place = null; showPicked();
+    clearSuggestions();
     document.querySelectorAll('input[name=bald]').forEach(i=>i.checked=false); $('f-consent').checked = false;
     $('sheetEyebrow').textContent = 'New Max'; $('sheetTitle').textContent = 'Join the map'; $('submit').textContent = 'Add me to the map';
   }

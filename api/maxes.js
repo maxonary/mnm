@@ -1,5 +1,6 @@
 // GET  /api/maxes  -> { maxes: [...], claimsOpen }   every Max on the map (public fields only)
 // POST /api/maxes  -> { max }            update your own pin
+// POST /api/maxes with action suggest-profile -> draft suggestions for the signed-in owner
 // DELETE /api/maxes -> { ok }             remove your own pin
 //
 // New pins are NOT created here: joining goes through /api/login (action
@@ -36,6 +37,22 @@ export default async function handler(req, res) {
 
       const token = cleanToken(b.token);
       if (!token) return json(res, 400, { error: 'Missing browser token. Reload the page and try again.' });
+      if (b.action === 'suggest-profile') {
+        const all = await readAll();
+        if (!all.some(m => owns(m, token))) {
+          return json(res, 403, { error: 'Log in to your pin to get suggestions.' });
+        }
+        try {
+          const { suggestProfile } = await import('./_enrichment.js');
+          const suggestions = await suggestProfile(b.link);
+          if (!suggestions.bio && !suggestions.skills.length) {
+            return json(res, 422, { error: 'This page has no bio or skills to suggest. You can still add your own.' });
+          }
+          return json(res, 200, suggestions);
+        } catch {
+          return json(res, 422, { error: 'Could not read that public page. You can still edit your profile.' });
+        }
+      }
       const { pin, error } = readPin(b);
       if (error) return json(res, 400, { error });
 
