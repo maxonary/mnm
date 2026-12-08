@@ -9,8 +9,9 @@ import { readFile } from 'node:fs/promises';
 import maxes from './api/maxes.js';
 import login from './api/login.js';
 import admin from './api/admin.js';
+import mcp from './api/mcp.js';
 
-const api = { '/api/maxes': maxes, '/api/login': login, '/api/admin': admin };
+const api = { '/api/maxes': maxes, '/api/login': login, '/api/admin': admin, '/api/mcp': mcp };
 
 const PORT = Number(process.env.PORT) || 3000;
 

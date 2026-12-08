@@ -29,6 +29,22 @@ npm run dev
 
 Open http://localhost:3000. Without a storage token the app runs in **demo mode**: a handful of made-up Maxes kept in memory. Sign up, edit and delete as much as you like; it resets when you restart.
 
+## MCP access
+
+Set `MNM_MCP_TOKEN` to a random secret of at least 32 characters to enable `/api/mcp`.
+Use a server-side MCP client that supports Streamable HTTP and custom headers. Point it at
+`https://www.max-network-map.com/api/mcp` and set `Authorization: Bearer <token>`
+in the client's secret configuration. Share the token with authorized group members only.
+Rotate it to revoke access for holders of the old token.
+
+The read-only tools are `list_maxes` and `search_maxes`. Search matches partial
+names, cities, countries, and skills. Both tools return up to 25 profiles by default
+and accept `offset` and `limit` (up to 100). Use `nextOffset` to fetch the next page.
+
+To try it with demo data, generate a token using `openssl rand -hex 32`. Set
+`MNM_MCP_TOKEN` to that value when starting `npm run dev`, and use the same
+token in your client at `http://localhost:3000/api/mcp`.
+
 ## Contributing
 
 Yes please, especially if your name is Max. See [CONTRIBUTING.md](CONTRIBUTING.md).
