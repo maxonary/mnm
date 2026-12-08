@@ -1,12 +1,12 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { json, publicMax, readAll } from './_store.js';
+import { authenticate, authChallenge, authEnabled, oauth, READ_SCOPE } from './_mcp-auth.js';
 
-const digest = value => createHash('sha256').update(value).digest();
 const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const readOnly = { readOnlyHint: true, openWorldHint: false };
+const toolMeta = oauth ? { securitySchemes: [{ type: 'oauth2', scopes: [READ_SCOPE] }] } : undefined;
 const paging = {
   offset: z.number().int().min(0).optional().describe('Result offset, starting at 0.'),
   limit: z.number().int().min(1).max(100).optional().describe('Page size, defaults to 25.'),
@@ -42,31 +42,34 @@ function createMcpServer() {
     description: 'List member profiles in Max Network Map.',
     inputSchema: paging,
     annotations: readOnly,
+    _meta: toolMeta,
   }, roster);
   server.registerTool('search_maxes', {
     description: 'Search for people by partial name, city, country, or skill.',
     inputSchema: { query: z.string().trim().min(1).max(200), ...paging },
     annotations: readOnly,
+    _meta: toolMeta,
   }, roster);
   return server;
 }
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const secret = process.env.MNM_MCP_TOKEN;
-  if (!secret || secret.length < 32) {
+  if (!authEnabled) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return json(res, 404, { error: 'MCP is disabled.' });
   }
-  if (req.headers.origin !== undefined) {
+  const origin = req.headers.origin;
+  if (origin !== undefined && !(oauth && origin === 'https://chatgpt.com')) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return json(res, 403, { error: 'Use a server-side MCP client.' });
   }
-  const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!token || !timingSafeEqual(digest(token), digest(secret))) {
+  const authError = await authenticate(req.headers.authorization);
+  if (authError) {
+    const insufficientScope = authError === 'insufficient_scope';
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('WWW-Authenticate', 'Bearer realm="Max Network Map"');
-    return json(res, 401, { error: 'A valid MCP bearer token is required.' });
+    res.setHeader('WWW-Authenticate', authChallenge(authError));
+    return json(res, insufficientScope ? 403 : 401, { error: authError });
   }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');

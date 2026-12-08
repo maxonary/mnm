@@ -10,8 +10,10 @@ import maxes from './api/maxes.js';
 import login from './api/login.js';
 import admin from './api/admin.js';
 import mcp from './api/mcp.js';
+import mcpResource, { metadataPaths } from './api/mcp-resource.js';
 
 const api = { '/api/maxes': maxes, '/api/login': login, '/api/admin': admin, '/api/mcp': mcp };
+for (const path of metadataPaths) api[path] = mcpResource;
 
 const PORT = Number(process.env.PORT) || 3000;
 

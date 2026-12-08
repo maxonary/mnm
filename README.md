@@ -31,15 +31,44 @@ Open http://localhost:3000. Without a storage token the app runs in **demo mode*
 
 ## MCP access
 
-Set `MNM_MCP_TOKEN` to a random secret of at least 32 characters to enable `/api/mcp`.
-Use a server-side MCP client that supports Streamable HTTP and custom headers. Point it at
-`https://www.max-network-map.com/api/mcp` and set `Authorization: Bearer <token>`
-in the client's secret configuration. Share the token with authorized group members only.
-Rotate it to revoke access for holders of the old token.
-
 The read-only tools are `list_maxes` and `search_maxes`. Search matches partial
 names, cities, countries, and skills. Both tools return up to 25 profiles by default
 and accept `offset` and `limit` (up to 100). Use `nextOffset` to fetch the next page.
+
+### Connect from ChatGPT
+
+1. Configure an OAuth provider. Register an API with the deployed HTTPS MCP URL
+   as its identifier (for example, `https://www.max-network-map.com/api/mcp`).
+   The provider must support authorization code with S256 PKCE, honor the OAuth
+   `resource` parameter as the token audience, and issue RS256 access tokens.
+   Define the `mnm:read` scope and grant it to approved group members.
+2. Set `MNM_MCP_OAUTH_ISSUER` and `MNM_MCP_OAUTH_JWKS_URL` to the provider's
+   exact `issuer` and `jwks_uri` values from its discovery document. Set
+   `MNM_MCP_OAUTH_RESOURCE` to the deployed MCP URL from step 1. The endpoint
+   advertises protected-resource metadata at
+   `/.well-known/oauth-protected-resource/api/mcp`.
+3. In ChatGPT on the web, choose **Plugins → + → Add custom MCP server**.
+   Enter that same MCP URL, select **OAuth**, and sign in with an authorized
+   account. Use CIMD, dynamic client registration, or a predefined client as
+   supported by your provider. If registering a client manually, use the exact
+   redirect URI shown by ChatGPT.
+
+For Auth0, enable **Client ID Metadata Document Registration** and **Dynamic
+CIMD Registration**, plus the **Resource Parameter Compatibility Profile**.
+On the API, enable RBAC and assign `mnm:read` to approved users through a role.
+Grant the ChatGPT client access to that API and use a login connection promoted
+to the domain level for third-party clients. Enable offline access and refresh
+tokens in the provider to keep ChatGPT linked after the first token expires.
+[Auth0 CIMD guide](https://auth0.com/blog/registering-mcp-clients-with-cimd-in-auth0/)
+· [ChatGPT OAuth requirements](https://developers.openai.com/plugins/build/auth)
+
+### Connect with a shared token
+
+Set `MNM_MCP_TOKEN` to a random secret of at least 32 characters. Use a
+server-side MCP client that supports Streamable HTTP and set
+`Authorization: Bearer <token>` in the client's secret configuration. Share the
+token with authorized group members only. Rotate it to revoke access for holders
+of the old token.
 
 To try it with demo data, generate a token using `openssl rand -hex 32`. Set
 `MNM_MCP_TOKEN` to that value when starting `npm run dev`, and use the same
